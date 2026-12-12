@@ -1,10 +1,37 @@
-# SOC Log Analyser
+# AI-Assisted SOC Log Analyser with MITRE ATT&CK Alert Mapping
 
-AI-assisted Security Operations Centre (SOC) log analyser with MITRE ATT&CK alert mapping.
+A Security Operations Centre (SOC) log analyser that ingests system and
+authentication logs, detects suspicious behaviour, and maps every alert to the
+MITRE ATT&CK technique it matches, so an analyst can see what happened and why
+it was flagged.
 
-Ingests system and authentication logs, detects suspicious behaviour with a rule engine
-plus ML anomaly detection, and presents explainable alerts on a dashboard.
+## Current features
+
+- Log simulator that generates realistic normal traffic with injected attack
+  patterns, including brute-force login attempts and sudo privilege escalation
+- Parser that converts raw log lines into a common event format with timestamp,
+  user, source IP, event type, and outcome
+
+## Roadmap
+
+- Rule engine for known attack patterns
+- ML anomaly detection with Isolation Forest
+- Alert scoring with MITRE ATT&CK technique mapping
+- FastAPI backend
+- Dashboard for reviewing alerts
+- Report export
+
+## Tech stack
+
+Python, FastAPI, scikit-learn, MongoDB, React and Next.js.
+
+## Running the tests
+
+```bash
+python3 -m pytest
+```
 
 ## Status
 
-Segment 1: log simulator and parser.
+Work in progress. The simulator and parser are in place and tested. Detection,
+scoring, and the dashboard are under development.
