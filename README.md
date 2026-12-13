@@ -11,10 +11,11 @@ it was flagged.
   patterns, including brute-force login attempts and sudo privilege escalation
 - Parser that converts raw log lines into a common event format with timestamp,
   user, source IP, event type, and outcome
+- Rule engine that flags brute-force login bursts, repeated sudo failures,
+  off-hours logins, and logins from a new source IP
 
 ## Roadmap
 
-- Rule engine for known attack patterns
 - ML anomaly detection with Isolation Forest
 - Alert scoring with MITRE ATT&CK technique mapping
 - FastAPI backend
@@ -33,5 +34,5 @@ python3 -m pytest
 
 ## Status
 
-Work in progress. The simulator and parser are in place and tested. Detection,
-scoring, and the dashboard are under development.
+Work in progress. The simulator, parser, and rule engine are in place and
+tested. ML detection, scoring, and the dashboard are under development.

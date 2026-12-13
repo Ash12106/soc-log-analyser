@@ -1,0 +1,166 @@
+"""Rule engine: known attack patterns over parsed log events.
+
+Each rule looks at the full event list and returns alerts. An alert is a
+plain dict so later stages (scoring, the API, the dashboard) can serialise
+it without extra work.
+"""
+
+from collections import defaultdict
+from datetime import timedelta
+
+BRUTE_FORCE_THRESHOLD = 5
+BRUTE_FORCE_WINDOW = timedelta(minutes=5)
+SUDO_FAILURE_THRESHOLD = 3
+SUDO_WINDOW = timedelta(minutes=10)
+OFF_HOURS_START = 22
+OFF_HOURS_END = 6
+
+
+def _alert(rule, severity, user, source_ip, first_seen, last_seen, detail, events):
+    return {
+        "rule": rule,
+        "severity": severity,
+        "user": user,
+        "source_ip": source_ip,
+        "first_seen": first_seen.isoformat(),
+        "last_seen": last_seen.isoformat(),
+        "detail": detail,
+        "event_count": len(events),
+    }
+
+
+def _bursts(events, window, threshold):
+    """Yield (start, end, group) for runs of threshold events inside window."""
+    events = sorted(events, key=lambda e: e.timestamp)
+    i = 0
+    while i < len(events):
+        j = i
+        while j < len(events) and events[j].timestamp - events[i].timestamp <= window:
+            j += 1
+        group = events[i:j]
+        if len(group) >= threshold:
+            yield group
+            i = j
+        else:
+            i += 1
+
+
+def detect_brute_force(events):
+    """Many failed logins for one user from one IP in a short window."""
+    failures = defaultdict(list)
+    for event in events:
+        if event.event_type == "login" and event.outcome == "failure":
+            failures[(event.user, event.source_ip)].append(event)
+
+    alerts = []
+    for (user, ip), group in failures.items():
+        for burst in _bursts(group, BRUTE_FORCE_WINDOW, BRUTE_FORCE_THRESHOLD):
+            alerts.append(
+                _alert(
+                    "brute_force_login",
+                    "high",
+                    user,
+                    ip,
+                    burst[0].timestamp,
+                    burst[-1].timestamp,
+                    f"{len(burst)} failed logins for {user} from {ip} "
+                    f"within {int(BRUTE_FORCE_WINDOW.total_seconds() // 60)} minutes",
+                    burst,
+                )
+            )
+    return alerts
+
+
+def detect_sudo_failures(events):
+    """Repeated sudo failures, a common sign of privilege escalation attempts."""
+    failures = defaultdict(list)
+    for event in events:
+        if event.event_type == "sudo" and event.outcome == "failure":
+            failures[(event.user, event.source_ip)].append(event)
+
+    alerts = []
+    for (user, ip), group in failures.items():
+        for burst in _bursts(group, SUDO_WINDOW, SUDO_FAILURE_THRESHOLD):
+            alerts.append(
+                _alert(
+                    "repeated_sudo_failures",
+                    "medium",
+                    user,
+                    ip,
+                    burst[0].timestamp,
+                    burst[-1].timestamp,
+                    f"{len(burst)} failed sudo attempts by {user} from {ip}",
+                    burst,
+                )
+            )
+    return alerts
+
+
+def detect_off_hours_login(events):
+    """Successful logins late at night, outside normal working hours."""
+    alerts = []
+    for event in events:
+        if event.event_type != "login" or event.outcome != "success":
+            continue
+        hour = event.timestamp.hour
+        if hour >= OFF_HOURS_START or hour < OFF_HOURS_END:
+            alerts.append(
+                _alert(
+                    "off_hours_login",
+                    "low",
+                    event.user,
+                    event.source_ip,
+                    event.timestamp,
+                    event.timestamp,
+                    f"Successful login for {event.user} from {event.source_ip} "
+                    f"at {event.timestamp:%H:%M}",
+                    [event],
+                )
+            )
+    return alerts
+
+
+def detect_new_source_ip(events):
+    """First successful login for a user from an IP they have not used before.
+
+    The first IP seen for each user is treated as their usual one, so this
+    only fires on later logins from a different address.
+    """
+    known = {}
+    alerts = []
+    for event in sorted(events, key=lambda e: e.timestamp):
+        if event.event_type != "login" or event.outcome != "success":
+            continue
+        seen = known.setdefault(event.user, set())
+        if seen and event.source_ip not in seen:
+            alerts.append(
+                _alert(
+                    "new_source_ip",
+                    "medium",
+                    event.user,
+                    event.source_ip,
+                    event.timestamp,
+                    event.timestamp,
+                    f"{event.user} logged in from a new IP {event.source_ip}",
+                    [event],
+                )
+            )
+        seen.add(event.source_ip)
+    return alerts
+
+
+RULES = [
+    detect_brute_force,
+    detect_sudo_failures,
+    detect_off_hours_login,
+    detect_new_source_ip,
+]
+
+
+def run_rules(events):
+    """Run every rule and return alerts sorted by first_seen."""
+    alerts = []
+    for rule in RULES:
+        alerts.extend(rule(events))
+    alerts.sort(key=lambda a: a["first_seen"])
+    return alerts
