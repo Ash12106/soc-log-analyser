@@ -13,10 +13,12 @@ it was flagged.
   user, source IP, event type, and outcome
 - Rule engine that flags brute-force login bursts, repeated sudo failures,
   off-hours logins, and logins from a new source IP
+- ML anomaly detection with an Isolation Forest, written in plain Python,
+  that scores each event against the shape of the surrounding traffic and
+  flags the ones that do not fit
 
 ## Roadmap
 
-- ML anomaly detection with Isolation Forest
 - Alert scoring with MITRE ATT&CK technique mapping
 - FastAPI backend
 - Dashboard for reviewing alerts
@@ -24,7 +26,7 @@ it was flagged.
 
 ## Tech stack
 
-Python, FastAPI, scikit-learn, MongoDB, React and Next.js.
+Python, FastAPI, MongoDB, React and Next.js.
 
 ## Running the tests
 
@@ -34,5 +36,6 @@ python3 -m pytest
 
 ## Status
 
-Work in progress. The simulator, parser, and rule engine are in place and
-tested. ML detection, scoring, and the dashboard are under development.
+Work in progress. The simulator, parser, rule engine, and anomaly
+detection are in place and tested. Scoring and the dashboard are under
+development.
