@@ -16,10 +16,12 @@ it was flagged.
 - ML anomaly detection with an Isolation Forest, written in plain Python,
   that scores each event against the shape of the surrounding traffic and
   flags the ones that do not fit
+- Alert scoring from 0 to 100 with the reasons behind each score, and
+  MITRE ATT&CK technique mapping for every alert, so the worst alerts
+  surface first with the technique they match
 
 ## Roadmap
 
-- Alert scoring with MITRE ATT&CK technique mapping
 - FastAPI backend
 - Dashboard for reviewing alerts
 - Report export
@@ -36,6 +38,6 @@ python3 -m pytest
 
 ## Status
 
-Work in progress. The simulator, parser, rule engine, and anomaly
-detection are in place and tested. Scoring and the dashboard are under
-development.
+Work in progress. The simulator, parser, rule engine, anomaly detection,
+and alert scoring with MITRE ATT&CK mapping are in place and tested. The
+API and dashboard are under development.
