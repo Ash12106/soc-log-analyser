@@ -19,12 +19,28 @@ it was flagged.
 - Alert scoring from 0 to 100 with the reasons behind each score, and
   MITRE ATT&CK technique mapping for every alert, so the worst alerts
   surface first with the technique they match
+- FastAPI backend that runs the full pipeline over posted log lines and
+  serves the scored alerts, with filtering by score and rule
 
 ## Roadmap
 
-- FastAPI backend
 - Dashboard for reviewing alerts
 - Report export
+
+## API
+
+```bash
+pip install -r requirements.txt
+uvicorn src.api:app --reload
+```
+
+- `GET /health` service status
+- `POST /analyse` body `{"lines": [...], "include_anomalies": true}`,
+  returns the summary and scored alerts
+- `POST /demo` analyse a simulated dataset with injected attacks
+- `GET /alerts?min_score=65&rule=brute_force_login` filter stored alerts
+- `GET /alerts/{id}` one alert
+- `GET /summary` counts by score band and MITRE technique
 
 ## Tech stack
 
@@ -39,5 +55,5 @@ python3 -m pytest
 ## Status
 
 Work in progress. The simulator, parser, rule engine, anomaly detection,
-and alert scoring with MITRE ATT&CK mapping are in place and tested. The
-API and dashboard are under development.
+alert scoring with MITRE ATT&CK mapping, and the FastAPI backend are in
+place and tested. The dashboard is under development.
