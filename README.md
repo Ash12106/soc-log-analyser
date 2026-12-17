@@ -21,10 +21,12 @@ it was flagged.
   surface first with the technique they match
 - FastAPI backend that runs the full pipeline over posted log lines and
   serves the scored alerts, with filtering by score and rule
+- Dashboard page for reviewing the latest analysis, with score band and
+  MITRE ATT&CK technique counts and every alert worst first, showing the
+  reasons behind each score
 
 ## Roadmap
 
-- Dashboard for reviewing alerts
 - Report export
 
 ## API
@@ -41,6 +43,7 @@ uvicorn src.api:app --reload
 - `GET /alerts?min_score=65&rule=brute_force_login` filter stored alerts
 - `GET /alerts/{id}` one alert
 - `GET /summary` counts by score band and MITRE technique
+- `GET /dashboard` review page for the latest analysis
 
 ## Tech stack
 
@@ -55,5 +58,5 @@ python3 -m pytest
 ## Status
 
 Work in progress. The simulator, parser, rule engine, anomaly detection,
-alert scoring with MITRE ATT&CK mapping, and the FastAPI backend are in
-place and tested. The dashboard is under development.
+alert scoring with MITRE ATT&CK mapping, the FastAPI backend, and the
+dashboard are in place and tested. Report export is next.

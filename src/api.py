@@ -11,9 +11,11 @@ Run it with:
 """
 
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 from src.anomaly import AnomalyDetector
+from src.dashboard import render_dashboard
 from src.parser import parse_lines
 from src.rules import run_rules
 from src.scoring import enrich_alerts, summarise_by_technique
@@ -110,3 +112,9 @@ def get_alert(alert_id: int):
 @app.get("/summary")
 def summary():
     return _summary()
+
+
+@app.get("/dashboard", response_class=HTMLResponse)
+def dashboard():
+    """Review page for the latest analysis, worst alerts first."""
+    return render_dashboard(_state["alerts"], _summary())
