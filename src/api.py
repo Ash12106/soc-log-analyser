@@ -11,12 +11,15 @@ Run it with:
 """
 
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import HTMLResponse
+from typing import Literal
+
+from fastapi.responses import HTMLResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
 from src.anomaly import AnomalyDetector
 from src.dashboard import render_dashboard
 from src.parser import parse_lines
+from src.report import export_csv, export_json, export_markdown
 from src.rules import run_rules
 from src.scoring import enrich_alerts, summarise_by_technique
 from src.simulator import generate_dataset
@@ -118,3 +121,22 @@ def summary():
 def dashboard():
     """Review page for the latest analysis, worst alerts first."""
     return render_dashboard(_state["alerts"], _summary())
+
+
+@app.get("/report")
+def report(format: Literal["json", "csv", "markdown"] = "markdown"):
+    """Download the latest analysis as a JSON, CSV or Markdown report."""
+    if format == "json":
+        body = export_json(_state["alerts"], _summary())
+        media_type, filename = "application/json", "soc-report.json"
+    elif format == "csv":
+        body = export_csv(_state["alerts"])
+        media_type, filename = "text/csv", "soc-report.csv"
+    else:
+        body = export_markdown(_state["alerts"], _summary())
+        media_type, filename = "text/markdown", "soc-report.md"
+    return PlainTextResponse(
+        body,
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )

@@ -24,10 +24,8 @@ it was flagged.
 - Dashboard page for reviewing the latest analysis, with score band and
   MITRE ATT&CK technique counts and every alert worst first, showing the
   reasons behind each score
-
-## Roadmap
-
-- Report export
+- Report export of the latest analysis as JSON for other tools, CSV for a
+  spreadsheet, or Markdown for a ticket, worst alerts first in each format
 
 ## API
 
@@ -44,6 +42,8 @@ uvicorn src.api:app --reload
 - `GET /alerts/{id}` one alert
 - `GET /summary` counts by score band and MITRE technique
 - `GET /dashboard` review page for the latest analysis
+- `GET /report?format=markdown` download the latest analysis as a report
+  (`format` is `json`, `csv` or `markdown`)
 
 ## Tech stack
 
@@ -58,5 +58,5 @@ python3 -m pytest
 ## Status
 
 Work in progress. The simulator, parser, rule engine, anomaly detection,
-alert scoring with MITRE ATT&CK mapping, the FastAPI backend, and the
-dashboard are in place and tested. Report export is next.
+alert scoring with MITRE ATT&CK mapping, the FastAPI backend, the
+dashboard, and report export are in place and tested.
