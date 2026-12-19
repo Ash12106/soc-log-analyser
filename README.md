@@ -26,6 +26,8 @@ it was flagged.
   reasons behind each score
 - Report export of the latest analysis as JSON for other tools, CSV for a
   spreadsheet, or Markdown for a ticket, worst alerts first in each format
+- Command line tool that analyses a log file, stdin, or simulated data and
+  prints or saves the report, with a minimum-score filter
 
 ## API
 
@@ -45,6 +47,14 @@ uvicorn src.api:app --reload
 - `GET /report?format=markdown` download the latest analysis as a report
   (`format` is `json`, `csv` or `markdown`)
 
+## Command line
+
+```bash
+python3 -m src.cli /path/to/auth.log --min-score 65
+python3 -m src.cli --demo --format json -o report.json
+cat auth.log | python3 -m src.cli - --format csv
+```
+
 ## Tech stack
 
 Python, FastAPI, MongoDB, React and Next.js.
@@ -59,4 +69,4 @@ python3 -m pytest
 
 Work in progress. The simulator, parser, rule engine, anomaly detection,
 alert scoring with MITRE ATT&CK mapping, the FastAPI backend, the
-dashboard, and report export are in place and tested.
+dashboard, report export, and the command line tool are in place and tested.
