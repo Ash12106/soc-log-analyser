@@ -28,6 +28,9 @@ it was flagged.
   spreadsheet, or Markdown for a ticket, worst alerts first in each format
 - Command line tool that analyses a log file, stdin, or simulated data and
   prints or saves the report, with a minimum-score filter
+- Incident correlation that groups related alerts from the same user and
+  source IP within a time window into one incident, worst first, with the
+  rules and MITRE ATT&CK techniques involved
 
 ## API
 
@@ -46,6 +49,7 @@ uvicorn src.api:app --reload
 - `GET /dashboard` review page for the latest analysis
 - `GET /report?format=markdown` download the latest analysis as a report
   (`format` is `json`, `csv` or `markdown`)
+- `GET /incidents?window_minutes=60` related alerts grouped into incidents
 
 ## Command line
 
@@ -69,4 +73,5 @@ python3 -m pytest
 
 Work in progress. The simulator, parser, rule engine, anomaly detection,
 alert scoring with MITRE ATT&CK mapping, the FastAPI backend, the
-dashboard, report export, and the command line tool are in place and tested.
+dashboard, report export, the command line tool, and incident correlation
+are in place and tested.

@@ -17,6 +17,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
 from src.anomaly import AnomalyDetector
+from src.correlation import correlate_alerts
 from src.dashboard import render_dashboard
 from src.parser import parse_lines
 from src.report import export_csv, export_json, export_markdown
@@ -140,3 +141,14 @@ def report(format: Literal["json", "csv", "markdown"] = "markdown"):
         media_type=media_type,
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+@app.get("/incidents")
+def list_incidents(window_minutes: int = Query(60, ge=1, le=1440)):
+    """Related alerts grouped into incidents, worst first.
+
+    Alerts from the same user and source IP within the window are one
+    incident, so one attack does not arrive as three separate tickets.
+    """
+    incidents = correlate_alerts(_state["alerts"], window_minutes)
+    return {"incident_count": len(incidents), "incidents": incidents}
