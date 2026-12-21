@@ -21,6 +21,12 @@ MITRE_MAPPING = {
         "tactic_id": "TA0006",
         "tactic_name": "Credential Access",
     },
+    "password_spraying": {
+        "technique_id": "T1110.003",
+        "technique_name": "Password Spraying",
+        "tactic_id": "TA0006",
+        "tactic_name": "Credential Access",
+    },
     "repeated_sudo_failures": {
         "technique_id": "T1548.003",
         "technique_name": "Sudo and Sudo Caching",

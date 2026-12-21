@@ -14,6 +14,8 @@ SUDO_FAILURE_THRESHOLD = 3
 SUDO_WINDOW = timedelta(minutes=10)
 OFF_HOURS_START = 22
 OFF_HOURS_END = 6
+PASSWORD_SPRAY_USER_THRESHOLD = 5
+PASSWORD_SPRAY_WINDOW = timedelta(minutes=10)
 
 
 def _alert(rule, severity, user, source_ip, first_seen, last_seen, detail, events):
@@ -149,8 +151,58 @@ def detect_new_source_ip(events):
     return alerts
 
 
+def detect_password_spraying(events):
+    """Failed logins against many different users from one source IP.
+
+    Brute force hammers one account, so per-user thresholds catch it.
+    Spraying tries a few common passwords across many accounts instead,
+    staying under those thresholds. The signal is the spread of users
+    from a single address inside a short window.
+    """
+    failures = defaultdict(list)
+    for event in events:
+        if event.event_type == "login" and event.outcome == "failure":
+            failures[event.source_ip].append(event)
+
+    alerts = []
+    for ip, group in failures.items():
+        group = sorted(group, key=lambda e: e.timestamp)
+        i = 0
+        while i < len(group):
+            j = i
+            while (
+                j < len(group)
+                and group[j].timestamp - group[i].timestamp
+                <= PASSWORD_SPRAY_WINDOW
+            ):
+                j += 1
+            window = group[i:j]
+            users = sorted({e.user for e in window})
+            if len(users) >= PASSWORD_SPRAY_USER_THRESHOLD:
+                alerts.append(
+                    _alert(
+                        "password_spraying",
+                        "high",
+                        ",".join(users),
+                        ip,
+                        window[0].timestamp,
+                        window[-1].timestamp,
+                        f"{len(window)} failed logins against {len(users)} "
+                        f"different users from {ip} within "
+                        f"{int(PASSWORD_SPRAY_WINDOW.total_seconds() // 60)} "
+                        f"minutes",
+                        window,
+                    )
+                )
+                i = j
+            else:
+                i += 1
+    return alerts
+
+
 RULES = [
     detect_brute_force,
+    detect_password_spraying,
     detect_sudo_failures,
     detect_off_hours_login,
     detect_new_source_ip,
