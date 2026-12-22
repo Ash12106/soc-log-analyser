@@ -27,6 +27,12 @@ MITRE_MAPPING = {
         "tactic_id": "TA0006",
         "tactic_name": "Credential Access",
     },
+    "success_after_failures": {
+        "technique_id": "T1078",
+        "technique_name": "Valid Accounts",
+        "tactic_id": "TA0001",
+        "tactic_name": "Initial Access",
+    },
     "repeated_sudo_failures": {
         "technique_id": "T1548.003",
         "technique_name": "Sudo and Sudo Caching",

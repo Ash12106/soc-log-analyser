@@ -16,6 +16,8 @@ OFF_HOURS_START = 22
 OFF_HOURS_END = 6
 PASSWORD_SPRAY_USER_THRESHOLD = 5
 PASSWORD_SPRAY_WINDOW = timedelta(minutes=10)
+SUCCESS_AFTER_FAILURES_THRESHOLD = 5
+SUCCESS_AFTER_FAILURES_WINDOW = timedelta(minutes=30)
 
 
 def _alert(rule, severity, user, source_ip, first_seen, last_seen, detail, events):
@@ -200,9 +202,60 @@ def detect_password_spraying(events):
     return alerts
 
 
+def detect_success_after_failures(events):
+    """A successful login right after a run of failures for the same account.
+
+    Failed logins on their own may just be an attack that did not work.
+    A success from the same address shortly after a burst is the signal
+    that matters, because it can mean a guessed or sprayed password
+    finally worked. The failures are cleared once an alert fires, so a
+    second ordinary login does not repeat the same alert.
+    """
+    failures = defaultdict(list)
+    alerts = []
+    for event in sorted(events, key=lambda e: e.timestamp):
+        if event.event_type != "login":
+            continue
+        key = (event.user, event.source_ip)
+        if event.outcome == "failure":
+            failures[key].append(event)
+            continue
+        if event.outcome != "success":
+            continue
+        recent = [
+            failure
+            for failure in failures[key]
+            if event.timestamp - failure.timestamp
+            <= SUCCESS_AFTER_FAILURES_WINDOW
+        ]
+        if len(recent) >= SUCCESS_AFTER_FAILURES_THRESHOLD:
+            group = recent + [event]
+            alerts.append(
+                _alert(
+                    "success_after_failures",
+                    "critical",
+                    event.user,
+                    event.source_ip,
+                    recent[0].timestamp,
+                    event.timestamp,
+                    f"Successful login for {event.user} from "
+                    f"{event.source_ip} after {len(recent)} failed "
+                    f"logins within "
+                    f"{int(SUCCESS_AFTER_FAILURES_WINDOW.total_seconds() // 60)} "
+                    f"minutes",
+                    group,
+                )
+            )
+            failures[key] = []
+        else:
+            failures[key] = recent
+    return alerts
+
+
 RULES = [
     detect_brute_force,
     detect_password_spraying,
+    detect_success_after_failures,
     detect_sudo_failures,
     detect_off_hours_login,
     detect_new_source_ip,
