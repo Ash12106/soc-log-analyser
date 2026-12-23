@@ -18,6 +18,7 @@ PASSWORD_SPRAY_USER_THRESHOLD = 5
 PASSWORD_SPRAY_WINDOW = timedelta(minutes=10)
 SUCCESS_AFTER_FAILURES_THRESHOLD = 5
 SUCCESS_AFTER_FAILURES_WINDOW = timedelta(minutes=30)
+CONCURRENT_IP_WINDOW = timedelta(minutes=15)
 
 
 def _alert(rule, severity, user, source_ip, first_seen, last_seen, detail, events):
@@ -252,10 +253,59 @@ def detect_success_after_failures(events):
     return alerts
 
 
+def detect_concurrent_source_ips(events):
+    """Successful logins for one user from different IPs close together.
+
+    One person can move networks, but two addresses succeeding within
+    minutes is worth a look: it is how a shared or stolen credential
+    often shows up. Logins hours apart are ordinary and stay quiet.
+    """
+    successes = defaultdict(list)
+    for event in events:
+        if event.event_type == "login" and event.outcome == "success":
+            successes[event.user].append(event)
+
+    alerts = []
+    for user, group in successes.items():
+        group = sorted(group, key=lambda e: e.timestamp)
+        i = 0
+        while i < len(group):
+            j = i
+            while (
+                j < len(group)
+                and group[j].timestamp - group[i].timestamp
+                <= CONCURRENT_IP_WINDOW
+            ):
+                j += 1
+            window = group[i:j]
+            ips = sorted({e.source_ip for e in window})
+            if len(ips) >= 2:
+                alerts.append(
+                    _alert(
+                        "concurrent_source_ips",
+                        "high",
+                        user,
+                        ",".join(ips),
+                        window[0].timestamp,
+                        window[-1].timestamp,
+                        f"{user} logged in from {len(ips)} different IPs "
+                        f"({', '.join(ips)}) within "
+                        f"{int(CONCURRENT_IP_WINDOW.total_seconds() // 60)} "
+                        f"minutes",
+                        window,
+                    )
+                )
+                i = j
+            else:
+                i += 1
+    return alerts
+
+
 RULES = [
     detect_brute_force,
     detect_password_spraying,
     detect_success_after_failures,
+    detect_concurrent_source_ips,
     detect_sudo_failures,
     detect_off_hours_login,
     detect_new_source_ip,
