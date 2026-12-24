@@ -19,6 +19,8 @@ PASSWORD_SPRAY_WINDOW = timedelta(minutes=10)
 SUCCESS_AFTER_FAILURES_THRESHOLD = 5
 SUCCESS_AFTER_FAILURES_WINDOW = timedelta(minutes=30)
 CONCURRENT_IP_WINDOW = timedelta(minutes=15)
+DISTRIBUTED_BRUTE_FORCE_IP_THRESHOLD = 4
+DISTRIBUTED_BRUTE_FORCE_WINDOW = timedelta(minutes=10)
 
 
 def _alert(rule, severity, user, source_ip, first_seen, last_seen, detail, events):
@@ -301,8 +303,57 @@ def detect_concurrent_source_ips(events):
     return alerts
 
 
+def detect_distributed_brute_force(events):
+    """Failed logins for one user spread across many source IPs.
+
+    A single-address brute force trips the per-IP rule. Spreading the
+    guesses across addresses keeps each address under that threshold,
+    so the signal here is one account failing from many places at once.
+    """
+    failures = defaultdict(list)
+    for event in events:
+        if event.event_type == "login" and event.outcome == "failure":
+            failures[event.user].append(event)
+
+    alerts = []
+    for user, group in failures.items():
+        group = sorted(group, key=lambda e: e.timestamp)
+        i = 0
+        while i < len(group):
+            j = i
+            while (
+                j < len(group)
+                and group[j].timestamp - group[i].timestamp
+                <= DISTRIBUTED_BRUTE_FORCE_WINDOW
+            ):
+                j += 1
+            window = group[i:j]
+            ips = sorted({e.source_ip for e in window})
+            if len(ips) >= DISTRIBUTED_BRUTE_FORCE_IP_THRESHOLD:
+                alerts.append(
+                    _alert(
+                        "distributed_brute_force",
+                        "high",
+                        user,
+                        ",".join(ips),
+                        window[0].timestamp,
+                        window[-1].timestamp,
+                        f"{len(window)} failed logins for {user} from "
+                        f"{len(ips)} different IPs within "
+                        f"{int(DISTRIBUTED_BRUTE_FORCE_WINDOW.total_seconds() // 60)} "
+                        f"minutes",
+                        window,
+                    )
+                )
+                i = j
+            else:
+                i += 1
+    return alerts
+
+
 RULES = [
     detect_brute_force,
+    detect_distributed_brute_force,
     detect_password_spraying,
     detect_success_after_failures,
     detect_concurrent_source_ips,

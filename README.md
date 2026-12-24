@@ -14,7 +14,8 @@ it was flagged.
 - Rule engine that flags brute-force login bursts, password spraying across
   many users from one address, a successful login after a run of failures,
   repeated sudo failures, off-hours logins, logins from a new source IP,
-  and one account succeeding from different IPs within minutes
+  one account succeeding from different IPs within minutes, and failed
+  logins for one account spread across many source IPs
 - ML anomaly detection with an Isolation Forest, written in plain Python,
   that scores each event against the shape of the surrounding traffic and
   flags the ones that do not fit

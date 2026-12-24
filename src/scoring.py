@@ -21,6 +21,12 @@ MITRE_MAPPING = {
         "tactic_id": "TA0006",
         "tactic_name": "Credential Access",
     },
+    "distributed_brute_force": {
+        "technique_id": "T1110",
+        "technique_name": "Brute Force",
+        "tactic_id": "TA0006",
+        "tactic_name": "Credential Access",
+    },
     "password_spraying": {
         "technique_id": "T1110.003",
         "technique_name": "Password Spraying",
