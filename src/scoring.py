@@ -63,6 +63,12 @@ MITRE_MAPPING = {
         "tactic_id": "TA0001",
         "tactic_name": "Initial Access",
     },
+    "dormant_account_login": {
+        "technique_id": "T1078",
+        "technique_name": "Valid Accounts",
+        "tactic_id": "TA0001",
+        "tactic_name": "Initial Access",
+    },
     "ml_anomaly": None,
 }
 

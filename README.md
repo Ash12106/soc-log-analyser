@@ -15,7 +15,8 @@ it was flagged.
   many users from one address, a successful login after a run of failures,
   repeated sudo failures, off-hours logins, logins from a new source IP,
   one account succeeding from different IPs within minutes, and failed
-  logins for one account spread across many source IPs
+  logins for one account spread across many source IPs, and a sign-in
+  after 30 or more days without activity on that account
 - ML anomaly detection with an Isolation Forest, written in plain Python,
   that scores each event against the shape of the surrounding traffic and
   flags the ones that do not fit

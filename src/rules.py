@@ -21,6 +21,7 @@ SUCCESS_AFTER_FAILURES_WINDOW = timedelta(minutes=30)
 CONCURRENT_IP_WINDOW = timedelta(minutes=15)
 DISTRIBUTED_BRUTE_FORCE_IP_THRESHOLD = 4
 DISTRIBUTED_BRUTE_FORCE_WINDOW = timedelta(minutes=10)
+DORMANT_ACCOUNT_GAP = timedelta(days=30)
 
 
 def _alert(rule, severity, user, source_ip, first_seen, last_seen, detail, events):
@@ -351,6 +352,44 @@ def detect_distributed_brute_force(events):
     return alerts
 
 
+def detect_dormant_account_login(events):
+    """Successful login after a long gap in that account's activity.
+
+    A dormant account that suddenly signs in is worth a look: the owner
+    may have left, or someone may be using credentials nobody watches.
+    The first event seen for an account never fires, because there is
+    no earlier activity to measure a gap from.
+    """
+    by_user = defaultdict(list)
+    for event in events:
+        by_user[event.user].append(event)
+
+    alerts = []
+    for user, group in by_user.items():
+        group = sorted(group, key=lambda e: e.timestamp)
+        for previous, event in zip(group, group[1:]):
+            gap = event.timestamp - previous.timestamp
+            if (
+                event.event_type == "login"
+                and event.outcome == "success"
+                and gap >= DORMANT_ACCOUNT_GAP
+            ):
+                alerts.append(
+                    _alert(
+                        "dormant_account_login",
+                        "medium",
+                        user,
+                        event.source_ip,
+                        previous.timestamp,
+                        event.timestamp,
+                        f"{user} signed in after {gap.days} days without "
+                        f"activity, from {event.source_ip}",
+                        [previous, event],
+                    )
+                )
+    return alerts
+
+
 RULES = [
     detect_brute_force,
     detect_distributed_brute_force,
@@ -360,6 +399,7 @@ RULES = [
     detect_sudo_failures,
     detect_off_hours_login,
     detect_new_source_ip,
+    detect_dormant_account_login,
 ]
 
 
