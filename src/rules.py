@@ -22,6 +22,8 @@ CONCURRENT_IP_WINDOW = timedelta(minutes=15)
 DISTRIBUTED_BRUTE_FORCE_IP_THRESHOLD = 4
 DISTRIBUTED_BRUTE_FORCE_WINDOW = timedelta(minutes=10)
 DORMANT_ACCOUNT_GAP = timedelta(days=30)
+SUDO_SUCCESS_AFTER_FAILURES_THRESHOLD = 3
+SUDO_SUCCESS_AFTER_FAILURES_WINDOW = timedelta(minutes=30)
 
 
 def _alert(rule, severity, user, source_ip, first_seen, last_seen, detail, events):
@@ -390,6 +392,56 @@ def detect_dormant_account_login(events):
     return alerts
 
 
+def detect_sudo_success_after_failures(events):
+    """A successful sudo right after repeated sudo failures.
+
+    Failed sudo attempts may be a forgotten password. A success from
+    the same account and address shortly after a run of failures is
+    different: it can mean the password was guessed, and the account
+    now has root. The failures are cleared once an alert fires, so a
+    later ordinary sudo does not repeat the same alert.
+    """
+    failures = defaultdict(list)
+    alerts = []
+    for event in sorted(events, key=lambda e: e.timestamp):
+        if event.event_type != "sudo":
+            continue
+        key = (event.user, event.source_ip)
+        if event.outcome == "failure":
+            failures[key].append(event)
+            continue
+        if event.outcome != "success":
+            continue
+        recent = [
+            failure
+            for failure in failures[key]
+            if event.timestamp - failure.timestamp
+            <= SUDO_SUCCESS_AFTER_FAILURES_WINDOW
+        ]
+        if len(recent) >= SUDO_SUCCESS_AFTER_FAILURES_THRESHOLD:
+            group = recent + [event]
+            alerts.append(
+                _alert(
+                    "sudo_success_after_failures",
+                    "critical",
+                    event.user,
+                    event.source_ip,
+                    recent[0].timestamp,
+                    event.timestamp,
+                    f"Successful sudo by {event.user} from "
+                    f"{event.source_ip} after {len(recent)} failed "
+                    f"sudo attempts within "
+                    f"{int(SUDO_SUCCESS_AFTER_FAILURES_WINDOW.total_seconds() // 60)} "
+                    f"minutes",
+                    group,
+                )
+            )
+            failures[key] = []
+        else:
+            failures[key] = recent
+    return alerts
+
+
 RULES = [
     detect_brute_force,
     detect_distributed_brute_force,
@@ -400,6 +452,7 @@ RULES = [
     detect_off_hours_login,
     detect_new_source_ip,
     detect_dormant_account_login,
+    detect_sudo_success_after_failures,
 ]
 
 
