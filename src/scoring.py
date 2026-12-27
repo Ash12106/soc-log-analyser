@@ -75,6 +75,12 @@ MITRE_MAPPING = {
         "tactic_id": "TA0004",
         "tactic_name": "Privilege Escalation",
     },
+    "direct_root_login": {
+        "technique_id": "T1078.003",
+        "technique_name": "Valid Accounts: Local Accounts",
+        "tactic_id": "TA0001",
+        "tactic_name": "Initial Access",
+    },
     "ml_anomaly": None,
 }
 

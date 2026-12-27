@@ -24,6 +24,7 @@ DISTRIBUTED_BRUTE_FORCE_WINDOW = timedelta(minutes=10)
 DORMANT_ACCOUNT_GAP = timedelta(days=30)
 SUDO_SUCCESS_AFTER_FAILURES_THRESHOLD = 3
 SUDO_SUCCESS_AFTER_FAILURES_WINDOW = timedelta(minutes=30)
+ROOT_LOGIN_GROUP_WINDOW = timedelta(minutes=15)
 
 
 def _alert(rule, severity, user, source_ip, first_seen, last_seen, detail, events):
@@ -442,6 +443,54 @@ def detect_sudo_success_after_failures(events):
     return alerts
 
 
+
+def detect_direct_root_login(events):
+    """A successful login directly as root.
+
+    Normal administration goes through a named account and sudo, so
+    the logs show who acted. A direct root sign-in skips that trail,
+    and most systems disable it for exactly that reason. Successes
+    from the same address within a short window are grouped into one
+    alert so a busy session does not flood the queue.
+    """
+    successes = defaultdict(list)
+    for event in events:
+        if (
+            event.event_type == "login"
+            and event.outcome == "success"
+            and event.user == "root"
+        ):
+            successes[event.source_ip].append(event)
+
+    alerts = []
+    for ip, group in successes.items():
+        group = sorted(group, key=lambda e: e.timestamp)
+        current = [group[0]]
+        groups = []
+        for event in group[1:]:
+            if event.timestamp - current[-1].timestamp <= ROOT_LOGIN_GROUP_WINDOW:
+                current.append(event)
+            else:
+                groups.append(current)
+                current = [event]
+        groups.append(current)
+        for session in groups:
+            alerts.append(
+                _alert(
+                    "direct_root_login",
+                    "critical",
+                    "root",
+                    ip,
+                    session[0].timestamp,
+                    session[-1].timestamp,
+                    f"{len(session)} successful direct root "
+                    f"login{'s' if len(session) != 1 else ''} from {ip}",
+                    session,
+                )
+            )
+    return alerts
+
+
 RULES = [
     detect_brute_force,
     detect_distributed_brute_force,
@@ -453,6 +502,7 @@ RULES = [
     detect_new_source_ip,
     detect_dormant_account_login,
     detect_sudo_success_after_failures,
+    detect_direct_root_login,
 ]
 
 
