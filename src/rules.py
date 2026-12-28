@@ -25,6 +25,8 @@ DORMANT_ACCOUNT_GAP = timedelta(days=30)
 SUDO_SUCCESS_AFTER_FAILURES_THRESHOLD = 3
 SUDO_SUCCESS_AFTER_FAILURES_WINDOW = timedelta(minutes=30)
 ROOT_LOGIN_GROUP_WINDOW = timedelta(minutes=15)
+SHARED_IP_USER_THRESHOLD = 4
+SHARED_IP_WINDOW = timedelta(minutes=15)
 
 
 def _alert(rule, severity, user, source_ip, first_seen, last_seen, detail, events):
@@ -491,6 +493,54 @@ def detect_direct_root_login(events):
     return alerts
 
 
+def detect_multiple_users_same_ip(events):
+    """Successful logins for many different users from one source IP.
+
+    A shared office address can explain a few accounts, but several
+    different users succeeding from the same address within minutes
+    is worth checking: it is how one host working through stolen or
+    shared credentials can look. Failures do not count here, because
+    the password spraying rule already covers failed attempts.
+    """
+    successes = defaultdict(list)
+    for event in events:
+        if event.event_type == "login" and event.outcome == "success":
+            successes[event.source_ip].append(event)
+
+    alerts = []
+    for ip, group in successes.items():
+        group = sorted(group, key=lambda e: e.timestamp)
+        i = 0
+        while i < len(group):
+            j = i
+            while (
+                j < len(group)
+                and group[j].timestamp - group[i].timestamp <= SHARED_IP_WINDOW
+            ):
+                j += 1
+            window = group[i:j]
+            users = sorted({e.user for e in window})
+            if len(users) >= SHARED_IP_USER_THRESHOLD:
+                alerts.append(
+                    _alert(
+                        "multiple_users_same_ip",
+                        "medium",
+                        ",".join(users),
+                        ip,
+                        window[0].timestamp,
+                        window[-1].timestamp,
+                        f"{len(users)} different users ({', '.join(users)}) "
+                        f"logged in from {ip} within "
+                        f"{int(SHARED_IP_WINDOW.total_seconds() // 60)} minutes",
+                        window,
+                    )
+                )
+                i = j
+            else:
+                i += 1
+    return alerts
+
+
 RULES = [
     detect_brute_force,
     detect_distributed_brute_force,
@@ -503,6 +553,7 @@ RULES = [
     detect_dormant_account_login,
     detect_sudo_success_after_failures,
     detect_direct_root_login,
+    detect_multiple_users_same_ip,
 ]
 
 

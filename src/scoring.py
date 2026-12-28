@@ -81,6 +81,12 @@ MITRE_MAPPING = {
         "tactic_id": "TA0001",
         "tactic_name": "Initial Access",
     },
+    "multiple_users_same_ip": {
+        "technique_id": "T1078",
+        "technique_name": "Valid Accounts",
+        "tactic_id": "TA0001",
+        "tactic_name": "Initial Access",
+    },
     "ml_anomaly": None,
 }
 
