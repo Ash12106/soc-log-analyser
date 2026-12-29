@@ -27,6 +27,8 @@ SUDO_SUCCESS_AFTER_FAILURES_WINDOW = timedelta(minutes=30)
 ROOT_LOGIN_GROUP_WINDOW = timedelta(minutes=15)
 SHARED_IP_USER_THRESHOLD = 4
 SHARED_IP_WINDOW = timedelta(minutes=15)
+LOGIN_BURST_THRESHOLD = 8
+LOGIN_BURST_WINDOW = timedelta(minutes=5)
 
 
 def _alert(rule, severity, user, source_ip, first_seen, last_seen, detail, events):
@@ -541,6 +543,39 @@ def detect_multiple_users_same_ip(events):
     return alerts
 
 
+def detect_rapid_login_burst(events):
+    """Many successful logins for one user from one IP in minutes.
+
+    A person signs in once and stays signed in. Eight successes for
+    the same account from the same address inside five minutes looks
+    like automation replaying stolen credentials, or a session being
+    reopened again and again. Failures are left to the brute-force
+    rules; this only counts successes.
+    """
+    successes = defaultdict(list)
+    for event in events:
+        if event.event_type == "login" and event.outcome == "success":
+            successes[(event.user, event.source_ip)].append(event)
+
+    alerts = []
+    for (user, ip), group in successes.items():
+        for burst in _bursts(group, LOGIN_BURST_WINDOW, LOGIN_BURST_THRESHOLD):
+            alerts.append(
+                _alert(
+                    "rapid_login_burst",
+                    "medium",
+                    user,
+                    ip,
+                    burst[0].timestamp,
+                    burst[-1].timestamp,
+                    f"{len(burst)} successful logins for {user} from {ip} "
+                    f"within {int(LOGIN_BURST_WINDOW.total_seconds() // 60)} minutes",
+                    burst,
+                )
+            )
+    return alerts
+
+
 RULES = [
     detect_brute_force,
     detect_distributed_brute_force,
@@ -554,6 +589,7 @@ RULES = [
     detect_sudo_success_after_failures,
     detect_direct_root_login,
     detect_multiple_users_same_ip,
+    detect_rapid_login_burst,
 ]
 
 

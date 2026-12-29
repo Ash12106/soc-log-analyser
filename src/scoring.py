@@ -87,6 +87,12 @@ MITRE_MAPPING = {
         "tactic_id": "TA0001",
         "tactic_name": "Initial Access",
     },
+    "rapid_login_burst": {
+        "technique_id": "T1078",
+        "technique_name": "Valid Accounts",
+        "tactic_id": "TA0001",
+        "tactic_name": "Initial Access",
+    },
     "ml_anomaly": None,
 }
 

@@ -19,7 +19,8 @@ it was flagged.
   after 30 or more days without activity on that account, and a
   successful sudo after repeated sudo failures, direct root
   logins that skip the named-account trail, and several different
-  accounts succeeding from one source IP within minutes
+  accounts succeeding from one source IP within minutes, and one
+  account signing in successfully many times within minutes
 - ML anomaly detection with an Isolation Forest, written in plain Python,
   that scores each event against the shape of the surrounding traffic and
   flags the ones that do not fit
