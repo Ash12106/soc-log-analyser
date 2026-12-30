@@ -29,6 +29,8 @@ SHARED_IP_USER_THRESHOLD = 4
 SHARED_IP_WINDOW = timedelta(minutes=15)
 LOGIN_BURST_THRESHOLD = 8
 LOGIN_BURST_WINDOW = timedelta(minutes=5)
+SUDO_BURST_THRESHOLD = 10
+SUDO_BURST_WINDOW = timedelta(minutes=5)
 
 
 def _alert(rule, severity, user, source_ip, first_seen, last_seen, detail, events):
@@ -576,6 +578,41 @@ def detect_rapid_login_burst(events):
     return alerts
 
 
+def detect_sudo_command_burst(events):
+    """Many successful sudo commands by one user in minutes.
+
+    Ordinary administration runs a handful of privileged commands,
+    spread out while the person reads the output. Ten successes for
+    the same account from the same address inside five minutes looks
+    like a script running with root, which is how a compromised
+    account often behaves once it has sudo. Failures are left to the
+    sudo failure rules; this only counts successes.
+    """
+    successes = defaultdict(list)
+    for event in events:
+        if event.event_type == "sudo" and event.outcome == "success":
+            successes[(event.user, event.source_ip)].append(event)
+
+    alerts = []
+    for (user, ip), group in successes.items():
+        for burst in _bursts(group, SUDO_BURST_WINDOW, SUDO_BURST_THRESHOLD):
+            alerts.append(
+                _alert(
+                    "sudo_command_burst",
+                    "medium",
+                    user,
+                    ip,
+                    burst[0].timestamp,
+                    burst[-1].timestamp,
+                    f"{len(burst)} successful sudo commands by {user} "
+                    f"from {ip} within "
+                    f"{int(SUDO_BURST_WINDOW.total_seconds() // 60)} minutes",
+                    burst,
+                )
+            )
+    return alerts
+
+
 RULES = [
     detect_brute_force,
     detect_distributed_brute_force,
@@ -590,6 +627,7 @@ RULES = [
     detect_direct_root_login,
     detect_multiple_users_same_ip,
     detect_rapid_login_burst,
+    detect_sudo_command_burst,
 ]
 
 

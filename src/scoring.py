@@ -93,6 +93,12 @@ MITRE_MAPPING = {
         "tactic_id": "TA0001",
         "tactic_name": "Initial Access",
     },
+    "sudo_command_burst": {
+        "technique_id": "T1548.003",
+        "technique_name": "Sudo and Sudo Caching",
+        "tactic_id": "TA0004",
+        "tactic_name": "Privilege Escalation",
+    },
     "ml_anomaly": None,
 }
 
