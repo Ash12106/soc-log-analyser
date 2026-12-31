@@ -99,6 +99,12 @@ MITRE_MAPPING = {
         "tactic_id": "TA0004",
         "tactic_name": "Privilege Escalation",
     },
+    "credential_stuffing": {
+        "technique_id": "T1110.004",
+        "technique_name": "Credential Stuffing",
+        "tactic_id": "TA0006",
+        "tactic_name": "Credential Access",
+    },
     "ml_anomaly": None,
 }
 

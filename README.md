@@ -21,7 +21,8 @@ it was flagged.
   logins that skip the named-account trail, and several different
   accounts succeeding from one source IP within minutes, one
   account signing in successfully many times within minutes, and
-  one account running many successful sudo commands within minutes
+  one account running many successful sudo commands within minutes, and
+  a flood of failed logins from one source IP within minutes
 - ML anomaly detection with an Isolation Forest, written in plain Python,
   that scores each event against the shape of the surrounding traffic and
   flags the ones that do not fit

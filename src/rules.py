@@ -31,6 +31,8 @@ LOGIN_BURST_THRESHOLD = 8
 LOGIN_BURST_WINDOW = timedelta(minutes=5)
 SUDO_BURST_THRESHOLD = 10
 SUDO_BURST_WINDOW = timedelta(minutes=5)
+CREDENTIAL_STUFFING_THRESHOLD = 20
+CREDENTIAL_STUFFING_WINDOW = timedelta(minutes=5)
 
 
 def _alert(rule, severity, user, source_ip, first_seen, last_seen, detail, events):
@@ -613,6 +615,45 @@ def detect_sudo_command_burst(events):
     return alerts
 
 
+def detect_credential_stuffing(events):
+    """A flood of failed logins from one source IP in minutes.
+
+    Password spraying spreads failures thinly across accounts to stay
+    under per-user thresholds. Credential stuffing is the opposite
+    shape: a tool replaying leaked username and password pairs as fast
+    as the service allows, so one address racks up failures far faster
+    than a person mistyping a password ever could. The count is per
+    address, whatever accounts were tried.
+    """
+    failures = defaultdict(list)
+    for event in events:
+        if event.event_type == "login" and event.outcome == "failure":
+            failures[event.source_ip].append(event)
+
+    alerts = []
+    for ip, group in failures.items():
+        for burst in _bursts(
+            group, CREDENTIAL_STUFFING_WINDOW, CREDENTIAL_STUFFING_THRESHOLD
+        ):
+            users = sorted({e.user for e in burst})
+            alerts.append(
+                _alert(
+                    "credential_stuffing",
+                    "high",
+                    ",".join(users),
+                    ip,
+                    burst[0].timestamp,
+                    burst[-1].timestamp,
+                    f"{len(burst)} failed logins against {len(users)} "
+                    f"different users from {ip} within "
+                    f"{int(CREDENTIAL_STUFFING_WINDOW.total_seconds() // 60)} "
+                    f"minutes",
+                    burst,
+                )
+            )
+    return alerts
+
+
 RULES = [
     detect_brute_force,
     detect_distributed_brute_force,
@@ -628,6 +669,7 @@ RULES = [
     detect_multiple_users_same_ip,
     detect_rapid_login_burst,
     detect_sudo_command_burst,
+    detect_credential_stuffing,
 ]
 
 
