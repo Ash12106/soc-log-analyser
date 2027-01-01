@@ -105,6 +105,12 @@ MITRE_MAPPING = {
         "tactic_id": "TA0006",
         "tactic_name": "Credential Access",
     },
+    "slow_brute_force": {
+        "technique_id": "T1110.001",
+        "technique_name": "Password Guessing",
+        "tactic_id": "TA0006",
+        "tactic_name": "Credential Access",
+    },
     "ml_anomaly": None,
 }
 

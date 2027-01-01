@@ -33,6 +33,9 @@ SUDO_BURST_THRESHOLD = 10
 SUDO_BURST_WINDOW = timedelta(minutes=5)
 CREDENTIAL_STUFFING_THRESHOLD = 20
 CREDENTIAL_STUFFING_WINDOW = timedelta(minutes=5)
+SLOW_BRUTE_FORCE_THRESHOLD = 10
+SLOW_BRUTE_FORCE_WINDOW = timedelta(hours=2)
+SLOW_BRUTE_FORCE_MIN_SPAN = timedelta(minutes=30)
 
 
 def _alert(rule, severity, user, source_ip, first_seen, last_seen, detail, events):
@@ -654,6 +657,55 @@ def detect_credential_stuffing(events):
     return alerts
 
 
+def detect_slow_brute_force(events):
+    """Failed logins for one account spread out to dodge burst limits.
+
+    A fast burst trips the brute force rule. Guessing slowly, a few
+    tries an hour, stays under that window while still working through
+    a password list, so this rule counts failures for one user from
+    one address over two hours and only fires when they are spread
+    across at least half an hour.
+    """
+    failures = defaultdict(list)
+    for event in events:
+        if event.event_type == "login" and event.outcome == "failure":
+            failures[(event.user, event.source_ip)].append(event)
+
+    alerts = []
+    for (user, ip), group in failures.items():
+        group = sorted(group, key=lambda e: e.timestamp)
+        i = 0
+        while i < len(group):
+            j = i
+            while (j < len(group)
+                   and group[j].timestamp - group[i].timestamp
+                   <= SLOW_BRUTE_FORCE_WINDOW):
+                j += 1
+            window = group[i:j]
+            if (len(window) >= SLOW_BRUTE_FORCE_THRESHOLD
+                    and window[-1].timestamp - window[0].timestamp
+                    >= SLOW_BRUTE_FORCE_MIN_SPAN):
+                alerts.append(
+                    _alert(
+                        "slow_brute_force",
+                        "high",
+                        user,
+                        ip,
+                        window[0].timestamp,
+                        window[-1].timestamp,
+                        f"{len(window)} failed logins for {user} from {ip} "
+                        f"spread over "
+                        f"{int((window[-1].timestamp - window[0].timestamp).total_seconds() // 60)} "
+                        f"minutes",
+                        window,
+                    )
+                )
+                i = j
+            else:
+                i += 1
+    return alerts
+
+
 RULES = [
     detect_brute_force,
     detect_distributed_brute_force,
@@ -670,6 +722,7 @@ RULES = [
     detect_rapid_login_burst,
     detect_sudo_command_burst,
     detect_credential_stuffing,
+    detect_slow_brute_force,
 ]
 
 

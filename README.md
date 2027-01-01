@@ -22,7 +22,9 @@ it was flagged.
   accounts succeeding from one source IP within minutes, one
   account signing in successfully many times within minutes, and
   one account running many successful sudo commands within minutes, and
-  a flood of failed logins from one source IP within minutes
+  a flood of failed logins from one source IP within minutes, and
+  failed logins for one account spread over hours to stay under
+  burst limits
 - ML anomaly detection with an Isolation Forest, written in plain Python,
   that scores each event against the shape of the surrounding traffic and
   flags the ones that do not fit
