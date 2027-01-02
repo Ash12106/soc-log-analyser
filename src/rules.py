@@ -36,6 +36,8 @@ CREDENTIAL_STUFFING_WINDOW = timedelta(minutes=5)
 SLOW_BRUTE_FORCE_THRESHOLD = 10
 SLOW_BRUTE_FORCE_WINDOW = timedelta(hours=2)
 SLOW_BRUTE_FORCE_MIN_SPAN = timedelta(minutes=30)
+FIRST_SUDO_MIN_LOGINS = 3
+FIRST_SUDO_MIN_HISTORY = timedelta(days=7)
 
 
 def _alert(rule, severity, user, source_ip, first_seen, last_seen, detail, events):
@@ -706,6 +708,52 @@ def detect_slow_brute_force(events):
     return alerts
 
 
+def detect_first_sudo_use(events):
+    """First successful sudo by an account with a login history but no sudo.
+
+    An account that has signed in for a week or more without ever using
+    sudo, then runs it successfully, has either changed role or been
+    taken over. Requiring earlier logins over several days keeps a new
+    account's first day from firing, and only the first success alerts.
+    """
+    first_login = {}
+    login_count = defaultdict(int)
+    sudo_seen = set()
+    alerts = []
+    for event in sorted(events, key=lambda e: e.timestamp):
+        if event.event_type == "login" and event.outcome == "success":
+            first_login.setdefault(event.user, event.timestamp)
+            login_count[event.user] += 1
+            continue
+        if event.event_type != "sudo" or event.outcome != "success":
+            continue
+        if event.user == "root" or event.user in sudo_seen:
+            sudo_seen.add(event.user)
+            continue
+        sudo_seen.add(event.user)
+        start = first_login.get(event.user)
+        if start is None or login_count[event.user] < FIRST_SUDO_MIN_LOGINS:
+            continue
+        if event.timestamp - start < FIRST_SUDO_MIN_HISTORY:
+            continue
+        days = (event.timestamp - start).days
+        alerts.append(
+            _alert(
+                "first_sudo_use",
+                "medium",
+                event.user,
+                event.source_ip,
+                event.timestamp,
+                event.timestamp,
+                f"First successful sudo by {event.user} from "
+                f"{event.source_ip} after {login_count[event.user]} "
+                f"successful logins over {days} days with no earlier sudo",
+                [event],
+            )
+        )
+    return alerts
+
+
 RULES = [
     detect_brute_force,
     detect_distributed_brute_force,
@@ -723,6 +771,7 @@ RULES = [
     detect_sudo_command_burst,
     detect_credential_stuffing,
     detect_slow_brute_force,
+    detect_first_sudo_use,
 ]
 
 

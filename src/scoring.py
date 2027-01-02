@@ -111,6 +111,12 @@ MITRE_MAPPING = {
         "tactic_id": "TA0006",
         "tactic_name": "Credential Access",
     },
+    "first_sudo_use": {
+        "technique_id": "T1548.003",
+        "technique_name": "Sudo and Sudo Caching",
+        "tactic_id": "TA0004",
+        "tactic_name": "Privilege Escalation",
+    },
     "ml_anomaly": None,
 }
 

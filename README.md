@@ -24,7 +24,8 @@ it was flagged.
   one account running many successful sudo commands within minutes, and
   a flood of failed logins from one source IP within minutes, and
   failed logins for one account spread over hours to stay under
-  burst limits
+  burst limits, and an account using sudo successfully for the
+  first time after a week or more of logins with no earlier sudo
 - ML anomaly detection with an Isolation Forest, written in plain Python,
   that scores each event against the shape of the surrounding traffic and
   flags the ones that do not fit
